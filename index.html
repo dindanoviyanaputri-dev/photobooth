@@ -173,19 +173,8 @@
     let currentKey = "blue";
     let lastPhotos = [];
 
-    function loadFrame(key) {
-      currentKey = key;
-      const cfg = FRAMES[key];
-      const count = cfg.slots.length;
-      document.body.style.background = cfg.bg;
-      startBtn.textContent = Mulai ${count} Foto;
-      uploadLabel.textContent = Pilih ${count} Foto;
-      subText.textContent = Ambil ${count} foto dari kamera atau pilih ${count} foto dari galeri;
-      frameImg.src = encodeURI(cfg.file);
-    }
-
     frameImg.onerror = () => {
-      subText.textContent = Gambar "${FRAMES[currentKey].file}" tidak ditemukan di GitHub.;
+      subText.textContent = Gagal memuat "${FRAMES[currentKey].file}". Cek huruf besar-kecil nama file di GitHub.;
     };
 
     frameImg.onload = () => {
@@ -222,6 +211,17 @@
         rctx.drawImage(overlayCanvas, 0, 0);
       }
     };
+
+    function loadFrame(key) {
+      currentKey = key;
+      const cfg = FRAMES[key];
+      const count = cfg.slots.length;
+      document.body.style.background = cfg.bg;
+      startBtn.textContent = Mulai ${count} Foto;
+      uploadLabel.textContent = Pilih ${count} Foto;
+      subText.textContent = Ambil ${count} foto dari kamera atau pilih ${count} foto dari galeri;
+      frameImg.src = "./" + encodeURIComponent(cfg.file) + "?v=" + Date.now();
+    }
 
     frameSelect.addEventListener("change", () => loadFrame(frameSelect.value));
     loadFrame("blue");
