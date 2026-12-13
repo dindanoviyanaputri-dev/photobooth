@@ -181,8 +181,12 @@
       startBtn.textContent = Mulai ${count} Foto;
       uploadLabel.textContent = Pilih ${count} Foto;
       subText.textContent = Ambil ${count} foto dari kamera atau pilih ${count} foto dari galeri;
-      frameImg.src = cfg.file;
+      frameImg.src = encodeURI(cfg.file);
     }
+
+    frameImg.onerror = () => {
+      subText.textContent = Gambar "${FRAMES[currentKey].file}" tidak ditemukan di GitHub.;
+    };
 
     frameImg.onload = () => {
       const cfg = FRAMES[currentKey];
