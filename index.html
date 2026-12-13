@@ -17,16 +17,8 @@
       align-items: center;
       text-align: center;
     }
-    h1 {
-      margin: 0 0 6px;
-      font-size: 24px;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-    }
-    p.sub {
-      margin: 0 0 16px;
-      font-size: 14px;
-      opacity: 0.92;
-    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    p.sub { margin: 0 0 16px; font-size: 14px; opacity: 0.92; }
     .cam-box {
       position: relative;
       width: min(92vw, 360px);
@@ -35,7 +27,6 @@
       overflow: hidden;
       background: #10213d;
       border: 3px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
     }
     video {
       width: 100%;
@@ -50,7 +41,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 68px;
+      font-size: 64px;
       font-weight: 800;
       text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
       padding: 12px;
@@ -72,21 +63,13 @@
       cursor: pointer;
       background: #ffffff;
       color: #29497d;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
     }
-    #startBtn {
-      background: #1f3c6d;
-      color: #ffffff;
-    }
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
+    #startBtn { background: #1f3c6d; color: #ffffff; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     #resultCanvas {
       width: min(88vw, 320px);
       height: auto;
       border-radius: 12px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
       margin-top: 8px;
       background: #4e73ad;
     }
@@ -105,7 +88,7 @@
 </head>
 <body>
   <h1>Bilik Foto</h1>
-  <p class="sub" id="subText">Ambil 4 foto dari kamera atau pilih 4 foto dari galeri</p>
+  <p class="sub" id="subText">Memuat bingkai...</p>
 
   <div class="cam-box">
     <video id="video" autoplay playsinline></video>
@@ -114,8 +97,8 @@
 
   <div class="controls">
     <select id="frameSelect">
-      <option value="blue">Biru Kupu-kupu (4 Foto)</option>
-      <option value="christmas">Merry Christmas (3 Foto)</option>
+      <option value="blue">Strip Photobooth (4 Foto)</option>
+      <option value="christmas">Natal (3 Foto)</option>
     </select>
     <select id="filterSelect">
       <option value="none">Normal</option>
@@ -168,33 +151,24 @@
       }
     };
 
-    const frameImg = new Image();
-    let overlayCanvas = null;
+    const overlays = {};
     let currentKey = "blue";
     let lastPhotos = [];
 
-    frameImg.onerror = () => {
-      subText.textContent = Gagal memuat "${FRAMES[currentKey].file}". Cek huruf besar-kecil nama file di GitHub.;
-    };
-
-    frameImg.onload = () => {
-      const cfg = FRAMES[currentKey];
-      const W = frameImg.naturalWidth;
-      const H = frameImg.naturalHeight;
-      resultCanvas.width = W;
-      resultCanvas.height = H;
-
-      overlayCanvas = document.createElement("canvas");
-      overlayCanvas.width = W;
-      overlayCanvas.height = H;
-      const octx = overlayCanvas.getContext("2d");
-      octx.drawImage(frameImg, 0, 0, W, H);
+    function buildOverlay(img, cfg) {
+      const W = img.naturalWidth;
+      const H = img.naturalHeight;
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, W, H);
 
       const x0 = Math.floor(W * cfg.maskBox.x0);
       const y0 = Math.floor(H * cfg.maskBox.y0);
       const x1 = Math.ceil(W * cfg.maskBox.x1);
       const y1 = Math.ceil(H * cfg.maskBox.y1);
-      const imgData = octx.getImageData(x0, y0, x1 - x0, y1 - y0);
+      const imgData = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
       const d = imgData.data;
 
       for (let i = 0; i < d.length; i += 4) {
@@ -202,36 +176,57 @@
           d[i + 3] = 0;
         }
       }
-      octx.putImageData(imgData, x0, y0);
+      ctx.putImageData(imgData, x0, y0);
+      return c;
+    }
 
-      if (lastPhotos.length) {
-        composePhotos(lastPhotos);
-      } else {
-        rctx.clearRect(0, 0, W, H);
-        rctx.drawImage(overlayCanvas, 0, 0);
-      }
-    };
-
-    function loadFrame(key) {
+    function renderFrame(key) {
       currentKey = key;
       const cfg = FRAMES[key];
       const count = cfg.slots.length;
       document.body.style.background = cfg.bg;
-      startBtn.textContent = Mulai ${count} Foto;
-      uploadLabel.textContent = Pilih ${count} Foto;
-      subText.textContent = Ambil ${count} foto dari kamera atau pilih ${count} foto dari galeri;
-      frameImg.src = "./" + encodeURIComponent(cfg.file) + "?v=" + Date.now();
+      startBtn.textContent = "Mulai " + count + " Foto";
+      uploadLabel.textContent = "Pilih " + count + " Foto";
+
+      const ready = overlays[key];
+      if (ready) {
+        subText.textContent = "Siap! Ambil " + count + " foto atau pilih dari galeri";
+        if (lastPhotos.length) {
+          composePhotos(lastPhotos);
+        } else {
+          resultCanvas.width = ready.width;
+          resultCanvas.height = ready.height;
+          rctx.clearRect(0, 0, ready.width, ready.height);
+          rctx.drawImage(ready, 0, 0);
+        }
+        return;
+      }
+
+      subText.textContent = "Memuat " + cfg.file + "...";
+      const img = new Image();
+      img.onload = () => {
+        overlays[key] = buildOverlay(img, cfg);
+        if (currentKey === key) renderFrame(key);
+      };
+      img.onerror = () => {
+        if (currentKey === key) {
+          subText.textContent = "Gagal memuat " + cfg.file;
+        }
+      };
+      img.src = encodeURI(cfg.file);
     }
 
-    frameSelect.addEventListener("change", () => loadFrame(frameSelect.value));
-    loadFrame("blue");
+    frameSelect.addEventListener("change", () => renderFrame(frameSelect.value));
+    renderFrame("blue");
 
-    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "user" }, audio: false })
-      .then((stream) => { video.srcObject = stream; })
-      .catch(() => {
-        countdown.style.fontSize = "16px";
-        countdown.textContent = "Izinkan kamera atau pakai tombol Pilih Foto";
-      });
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
+        .then((stream) => { video.srcObject = stream; })
+        .catch(() => {
+          countdown.style.fontSize = "16px";
+          countdown.textContent = "Izinkan kamera atau pakai tombol Pilih Foto";
+        });
+    }
 
     filterSelect.addEventListener("change", () => {
       video.style.filter = filterSelect.value;
@@ -263,11 +258,14 @@
     }
 
     function composePhotos(photos) {
-      if (!overlayCanvas) return;
+      const overlay = overlays[currentKey];
+      if (!overlay) return;
       lastPhotos = photos;
       const cfg = FRAMES[currentKey];
-      const W = resultCanvas.width;
-      const H = resultCanvas.height;
+      const W = overlay.width;
+      const H = overlay.height;
+      resultCanvas.width = W;
+      resultCanvas.height = H;
       rctx.clearRect(0, 0, W, H);
       rctx.fillStyle = "#10213d";
       rctx.fillRect(0, 0, W, H);
@@ -283,7 +281,7 @@
         rctx.restore();
       });
 
-      rctx.drawImage(overlayCanvas, 0, 0, W, H);
+      rctx.drawImage(overlay, 0, 0, W, H);
       downloadBtn.href = resultCanvas.toDataURL("image/png");
       downloadBtn.style.display = "inline-block";
     }
@@ -318,10 +316,3 @@
           const img = new Image();
           img.onload = () => resolve(img);
           img.src = URL.createObjectURL(file);
-        }))
-      );
-      composePhotos(imgs);
-    });
-  </script>
-</body>
-</html>
