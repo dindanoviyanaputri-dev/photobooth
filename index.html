@@ -165,7 +165,7 @@
     <div class="qris-card">
       <strong>Scan QRIS • Rp5.000</strong>
       <img src="qris.png" alt="QRIS Pembayaran" />
-      <a href="https://wa.me/6288975740071" target="_blank" rel="noopener">Kirim Bukti ke WhatsApp</a>
+      <a id="waLink" href="#" target="_blank" rel="noopener">Kirim Bukti ke WhatsApp</a>
       <input id="codeIn" type="text" placeholder="Masukkan kode buka kunci" />
       <button id="verifyBtn" type="button" style="background:#10213d;color:#fff;">Buka Unduhan</button>
       <button id="closePay" type="button" style="background:#e2e8f0;color:#1f2937;">Tutup</button>
@@ -174,7 +174,8 @@
   </div>
 
   <script>
-    const UNLOCK_CODE = "FOTO2026";
+    const SECRET_WORD = "BILIKDINDA";
+    const WA_NUMBER = "6288975740071";
     const vid = document.getElementById("vid");
     const cd = document.getElementById("cd");
     const flash = document.getElementById("flash");
@@ -189,10 +190,29 @@
     const payBtn = document.getElementById("payBtn");
     const dl = document.getElementById("dl");
     const qrisModal = document.getElementById("qrisModal");
+    const waLink = document.getElementById("waLink");
     const codeIn = document.getElementById("codeIn");
     const verifyBtn = document.getElementById("verifyBtn");
     const closePay = document.getElementById("closePay");
     const payMsg = document.getElementById("payMsg");
+
+    waLink.href = "https://wa.me" + WA_NUMBER + "?text=" + encodeURIComponent("Halo, ini bukti bayar QRIS Bilik Foto");
+
+    function getTodayCode() {
+      const today = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta"
+      }).format(new Date());
+      const raw = today + "-" + SECRET_WORD;
+      let hash = 0;
+      for (let i = 0; i < raw.length; i++) {
+        hash = (hash * 31 + raw.charCodeAt(i)) % 2147483647;
+      }
+      return "BF" + hash.toString(36).toUpperCase().slice(0, 4).padStart(4, "0");
+    }
+
+    if (new URLSearchParams(location.search).get("admin") === SECRET_WORD) {
+      status.dataset.admin = "1";
+    }
 
     const DATA = {
       blue: {
@@ -297,27 +317,346 @@
     function paint() {
       const ov = cache[active];
       if (!ov) return;
-      const cfg = DATA[active];
-      const scale = paid ? 1 : 0.25;
-      const W = Math.round(ov.width * scale);
-      const H = Math.round(ov.height * scale);
-      out.width = W;
-      out.height = H;
-      ctx.clearRect(0, 0, W, H);
-      if (photos.length) {
-        ctx.fillStyle = cfg.bg;
-        ctx.fillRect(0, 0, W, H);
-        cfg.slots.forEach((s, i) => {
-          ctx.save();
-          ctx.filter = pickFilter.value;
-          drawCover(photos[i % photos.length], s[0] * W, s[1] * H, s[2] * W, s[3] * H);
-          ctx.restore();
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bilik Foto</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #6c90c9;
+      color: #fff;
+      margin: 0;
+      padding: 18px 12px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    #status { margin: 0 0 14px; font-size: 14px; }
+    .cam {
+      position: relative;
+      width: min(92vw, 350px);
+      aspect-ratio: 4 / 3;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #10213d;
+      border: 3px solid #fff;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+    #cd {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 56px;
+      font-weight: 800;
+      padding: 10px;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+    }
+    #flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease-out;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 14px 0;
+      max-width: 440px;
+    }
+    button, select, label {
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #fff;
+      color: #29497d;
+    }
+    #snap { background: #1f3c6d; color: #fff; }
+    #snap:disabled { opacity: 0.6; cursor: not-allowed; }
+    #out {
+      width: min(88vw, 310px);
+      height: auto;
+      border-radius: 10px;
+      background: #4e73ad;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      pointer-events: none;
+    }
+    #payBtn, #dl {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: #10213d;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    #qrisModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .qris-card {
+      background: #fff;
+      color: #1f2937;
+      border-radius: 16px;
+      padding: 18px;
+      width: min(92vw, 330px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: center;
+    }
+    .qris-card img { width: 100%; border-radius: 10px; }
+    .qris-card input {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+    }
+    .qris-card a {
+      background: #16a34a;
+      color: #fff;
+      text-decoration: none;
+      padding: 10px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <h1>Bilik Foto</h1>
+  <p id="status">Memuat bingkai...</p>
+
+  <div class="cam">
+    <video id="vid" autoplay playsinline></video>
+    <div id="cd"></div>
+    <div id="flash"></div>
+  </div>
+
+  <div class="bar">
+    <select id="pickFrame">
+      <option value="blue">Strip Photobooth (4 Foto)</option>
+      <option value="natal">Natal (3 Foto)</option>
+      <option value="matcha">Matcha (3 Foto)</option>
+    </select>
+    <select id="pickFilter">
+      <option value="none">Normal</option>
+      <option value="brightness(108%) saturate(125%)">Cerah</option>
+      <option value="grayscale(100%) contrast(115%)">Hitam Putih</option>
+      <option value="sepia(45%) contrast(105%) brightness(102%)">Vintage</option>
+      <option value="contrast(112%) saturate(135%) hue-rotate(-8deg)">Warm Korea</option>
+      <option value="brightness(105%) contrast(95%) saturate(85%) hue-rotate(8deg)">Cool Film</option>
+      <option value="brightness(106%) blur(0.6px) saturate(110%)">Soft Glow</option>
+    </select>
+    <button id="snap" type="button">Mulai 4 Foto</button>
+    <label for="fileIn" id="fileLbl">Pilih 4 Foto</label>
+    <input id="fileIn" type="file" accept="image/*" multiple hidden />
+  </div>
+
+  <canvas id="out"></canvas>
+  <button id="payBtn" type="button">Bayar QRIS untuk Unduh</button>
+  <button id="dl" type="button">Unduh Hasil PNG</button>
+
+  <div id="qrisModal">
+    <div class="qris-card">
+      <strong>Scan QRIS • Rp5.000</strong>
+      <img src="qris.png" alt="QRIS Pembayaran" />
+      <a id="waLink" href="#" target="_blank" rel="noopener">Kirim Bukti ke WhatsApp</a>
+      <input id="codeIn" type="text" placeholder="Masukkan kode buka kunci" />
+      <button id="verifyBtn" type="button" style="background:#10213d;color:#fff;">Buka Unduhan</button>
+      <button id="closePay" type="button" style="background:#e2e8f0;color:#1f2937;">Tutup</button>
+      <small id="payMsg" style="color:#dc2626;"></small>
+    </div>
+  </div>
+
+  <script>
+    const SECRET_WORD = "BILIKDINDA";
+    const WA_NUMBER = "6288975740071";
+    const vid = document.getElementById("vid");
+    const cd = document.getElementById("cd");
+    const flash = document.getElementById("flash");
+    const status = document.getElementById("status");
+    const pickFrame = document.getElementById("pickFrame");
+    const pickFilter = document.getElementById("pickFilter");
+    const snap = document.getElementById("snap");
+    const fileLbl = document.getElementById("fileLbl");
+    const fileIn = document.getElementById("fileIn");
+    const out = document.getElementById("out");
+    const ctx = out.getContext("2d");
+    const payBtn = document.getElementById("payBtn");
+    const dl = document.getElementById("dl");
+    const qrisModal = document.getElementById("qrisModal");
+    const waLink = document.getElementById("waLink");
+    const codeIn = document.getElementById("codeIn");
+    const verifyBtn = document.getElementById("verifyBtn");
+    const closePay = document.getElementById("closePay");
+    const payMsg = document.getElementById("payMsg");
+
+    waLink.href = "https://wa.me" + WA_NUMBER + "?text=" + encodeURIComponent("Halo, ini bukti bayar QRIS Bilik Foto");
+
+    function getTodayCode() {
+      const today = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta"
+      }).format(new Date());
+      const raw = today + "-" + SECRET_WORD;
+      let hash = 0;
+      for (let i = 0; i < raw.length; i++) {
+        hash = (hash * 31 + raw.charCodeAt(i)) % 2147483647;
+      }
+      return "BF" + hash.toString(36).toUpperCase().slice(0, 4).padStart(4, "0");
+    }
+
+    if (new URLSearchParams(location.search).get("admin") === SECRET_WORD) {
+      status.dataset.admin = "1";
+    }
+
+    const DATA = {
+      blue: {
+        file: "Strip Photobooth.jpeg",
+        bg: "#6c90c9",
+        mode: "black",
+        box: [0.35, 0.27, 0.65, 0.72],
+        slots: [
+          [0.365, 0.284, 0.270, 0.098],
+          [0.365, 0.391, 0.270, 0.098],
+          [0.365, 0.497, 0.270, 0.098],
+          [0.365, 0.604, 0.270, 0.098]
+        ]
+      },
+      natal: {
+        file: "Natal.png",
+        bg: "#8f0f19",
+        mode: "rect",
+        slots: [
+          [0.092, 0.072, 0.816, 0.175],
+          [0.092, 0.292, 0.816, 0.175],
+          [0.092, 0.512, 0.816, 0.175]
+        ]
+      },
+      matcha: {
+        file: "matcha.png",
+        bg: "#8da179",
+        mode: "rect",
+        slots: [
+          [0.130, 0.060, 0.735, 0.172],
+          [0.125, 0.320, 0.735, 0.172],
+          [0.115, 0.580, 0.735, 0.172]
+        ]
+      }
+    };
+
+    const cache = {};
+    let active = "blue";
+    let photos = [];
+    let paid = false;
+
+    function triggerFlash() {
+      flash.style.opacity = "0.95";
+      setTimeout(() => { flash.style.opacity = "0"; }, 90);
+    }
+
+    function cutHoles(img, cfg) {
+      const W = img.naturalWidth, H = img.naturalHeight;
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0, W, H);
+      if (cfg.mode === "rect") {
+        cfg.slots.forEach((s) => {
+          g.clearRect(s[0] * W, s[1] * H, s[2] * W, s[3] * H);
         });
+        return c;
       }
-      ctx.drawImage(ov, 0, 0, W, H);
-      if (photos.length && !paid) {
-        drawWatermark(W, H);
+      const x0 = Math.floor(W * cfg.box[0]);
+      const y0 = Math.floor(H * cfg.box[1]);
+      const x1 = Math.ceil(W * cfg.box[2]);
+      const y1 = Math.ceil(H * cfg.box[3]);
+      const im = g.getImageData(x0, y0, x1 - x0, y1 - y0);
+      for (let i = 0; i < im.data.length; i += 4) {
+        if (im.data[i] < 42 && im.data[i + 1] < 42 && im.data[i + 2] < 42) im.data[i + 3] = 0;
       }
+      g.putImageData(im, x0, y0);
+      return c;
+    }
+
+    function drawCover(img, dx, dy, dw, dh) {
+      const sw = img.naturalWidth || img.width;
+      const sh = img.naturalHeight || img.height;
+      const sr = sw / sh, dr = dw / dh;
+      let sx = 0, sy = 0, cw = sw, ch = sh;
+      if (sr > dr) { cw = sh * dr; sx = (sw - cw) / 2; }
+      else { ch = sw / dr; sy = (sh - ch) / 2; }
+      ctx.drawImage(img, sx, sy, cw, ch, dx, dy, dw, dh);
+    }
+
+    function drawWatermark(w, h) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.28)";
+      ctx.lineWidth = Math.max(1, w * 0.004);
+      ctx.font = "800 " + Math.max(12, Math.round(w * 0.075)) + "px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-0.45);
+      const stepY = Math.max(44, h * 0.14);
+      const stepX = Math.max(120, w * 0.55);
+      for (let y = -h; y <= h; y += stepY) {
+        for (let x = -w; x <= w; x += stepX) {
+          ctx.strokeText("PREVIEW • BELUM BAYAR", x, y);
+          ctx.fillText("PREVIEW • BELUM BAYAR", x, y);
+        }
+      }
+      ctx.restore();
+    }
+
+    function paint() {
+      const ov = cache[active];
+      if (!ov) return;
+const cfg = DATA[active];
+const scale = paid ? 1 : 0.25;
+const W = Math.round(ov.width * scale);
+const H = Math.round(ov.height * scale);
+out.width = W;
+out.height = H;
+ctx.clearRect(0, 0, W, H);
+if (photos.length) {
+ctx.fillStyle = cfg.bg;
+ctx.fillRect(0, 0, W, H);
+cfg.slots.forEach((s, i) => {
+ctx.save();
+ctx.filter = pickFilter.value;
+drawCover(photos[i % photos.length], s[0] * W, s[1] * H, s[2] * W, s[3] * H);
+ctx.restore();
+});
+}
+ctx.drawImage(ov, 0, 0, W, H);
+if (photos.length && !paid) {
+drawWatermark(W, H);
+}
 payBtn.style.display = photos.length && !paid ? "inline-block" : "none";
 dl.style.display = photos.length && paid ? "inline-block" : "none";
 }
@@ -328,12 +667,12 @@ qrisModal.style.display = "flex";
 };
 closePay.onclick = () => { qrisModal.style.display = "none"; };
 verifyBtn.onclick = () => {
-if (codeIn.value.trim().toUpperCase() === UNLOCK_CODE) {
+if (codeIn.value.trim().toUpperCase() === getTodayCode()) {
 qrisModal.style.display = "none";
 paid = true;
 paint();
 } else {
-payMsg.textContent = "Kode salah. Cek lagi dari WhatsApp.";
+payMsg.textContent = "Kode salah atau sudah lewat hari.";
 }
 };
 
@@ -353,19 +692,20 @@ const n = cfg.slots.length;
 document.body.style.background = cfg.bg;
 snap.textContent = "Mulai " + n + " Foto";
 fileLbl.textContent = "Pilih " + n + " Foto";
+const adminNote = status.dataset.admin ? " • Kode hari ini: " + getTodayCode() : "";
 if (cache[key]) {
-status.textContent = "Siap (" + cfg.file + ")";
+status.textContent = "Siap (" + cfg.file + ")" + adminNote;
 paint();
 return;
 }
-status.textContent = "Memuat " + cfg.file + "...";
+status.textContent = "Memuat " + cfg.file + "..." + adminNote;
 const img = new Image();
 img.onload = () => {
 cache[key] = cutHoles(img, cfg);
 if (active === key) show(key);
 };
 img.onerror = () => {
-if (active === key) status.textContent = "File tidak ketemu: " + cfg.file;
+if (active === key) status.textContent = "File tidak ketemu: " + cfg.file + adminNote;
 };
 img.src = encodeURI(cfg.file);
 }
