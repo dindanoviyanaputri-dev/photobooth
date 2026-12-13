@@ -28,7 +28,7 @@
       background: #10213d;
       border: 3px solid #fff;
     }
-    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
     #cd {
       position: absolute;
       inset: 0;
@@ -38,6 +38,15 @@
       font-size: 56px;
       font-weight: 800;
       padding: 10px;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+    }
+    #flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease-out;
     }
     .bar {
       display: flex;
@@ -45,7 +54,7 @@
       justify-content: center;
       gap: 8px;
       margin: 14px 0;
-      max-width: 420px;
+      max-width: 440px;
     }
     button, select, label {
       padding: 10px 14px;
@@ -58,13 +67,18 @@
       color: #29497d;
     }
     #snap { background: #1f3c6d; color: #fff; }
+    #snap:disabled { opacity: 0.6; cursor: not-allowed; }
     #out {
       width: min(88vw, 310px);
       height: auto;
       border-radius: 10px;
       background: #4e73ad;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      pointer-events: none;
     }
-    #dl {
+    #payBtn, #dl {
       display: none;
       margin-top: 12px;
       padding: 10px 20px;
@@ -74,35 +88,96 @@
       font-size: 14px;
       font-weight: 600;
     }
+    #qrisModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .qris-card {
+      background: #fff;
+      color: #1f2937;
+      border-radius: 16px;
+      padding: 18px;
+      width: min(92vw, 330px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: center;
+    }
+    .qris-card img { width: 100%; border-radius: 10px; }
+    .qris-card input {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+    }
+    .qris-card a {
+      background: #16a34a;
+      color: #fff;
+      text-decoration: none;
+      padding: 10px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
   <h1>Bilik Foto</h1>
   <p id="status">Memuat bingkai...</p>
+
   <div class="cam">
     <video id="vid" autoplay playsinline></video>
     <div id="cd"></div>
+    <div id="flash"></div>
   </div>
+
   <div class="bar">
     <select id="pickFrame">
       <option value="blue">Strip Photobooth (4 Foto)</option>
       <option value="natal">Natal (3 Foto)</option>
+      <option value="matcha">Matcha (3 Foto)</option>
     </select>
     <select id="pickFilter">
       <option value="none">Normal</option>
-      <option value="brightness(106%) saturate(120%)">Cerah</option>
-      <option value="grayscale(100%) contrast(112%)">Hitam Putih</option>
-      <option value="sepia(38%) contrast(105%)">Vintage</option>
+      <option value="brightness(108%) saturate(125%)">Cerah</option>
+      <option value="grayscale(100%) contrast(115%)">Hitam Putih</option>
+      <option value="sepia(45%) contrast(105%) brightness(102%)">Vintage</option>
+      <option value="contrast(112%) saturate(135%) hue-rotate(-8deg)">Warm Korea</option>
+      <option value="brightness(105%) contrast(95%) saturate(85%) hue-rotate(8deg)">Cool Film</option>
+      <option value="brightness(106%) blur(0.6px) saturate(110%)">Soft Glow</option>
     </select>
-    <button id="snap">Mulai 4 Foto</button>
+    <button id="snap" type="button">Mulai 4 Foto</button>
     <label for="fileIn" id="fileLbl">Pilih 4 Foto</label>
     <input id="fileIn" type="file" accept="image/*" multiple hidden />
   </div>
+
   <canvas id="out"></canvas>
-  <button id="dl" type="button">Unduh Hasil PNG (v2)</button>
+  <button id="payBtn" type="button">Bayar QRIS untuk Unduh</button>
+  <button id="dl" type="button">Unduh Hasil PNG</button>
+
+  <div id="qrisModal">
+    <div class="qris-card">
+      <strong>Scan QRIS • Rp5.000</strong>
+      <img src="qris.png" alt="QRIS Pembayaran" />
+      <a href="https://wa.me" target="_blank" rel="noopener">Kirim Bukti ke WhatsApp</a>
+      <input id="codeIn" type="text" placeholder="Masukkan kode buka kunci" />
+      <button id="verifyBtn" type="button" style="background:#10213d;color:#fff;">Buka Unduhan</button>
+      <button id="closePay" type="button" style="background:#e2e8f0;color:#1f2937;">Tutup</button>
+      <small id="payMsg" style="color:#dc2626;"></small>
+    </div>
+  </div>
+
   <script>
+    const UNLOCK_CODE = "FOTO2026";
     const vid = document.getElementById("vid");
     const cd = document.getElementById("cd");
+    const flash = document.getElementById("flash");
     const status = document.getElementById("status");
     const pickFrame = document.getElementById("pickFrame");
     const pickFilter = document.getElementById("pickFilter");
@@ -111,11 +186,19 @@
     const fileIn = document.getElementById("fileIn");
     const out = document.getElementById("out");
     const ctx = out.getContext("2d");
+    const payBtn = document.getElementById("payBtn");
     const dl = document.getElementById("dl");
+    const qrisModal = document.getElementById("qrisModal");
+    const codeIn = document.getElementById("codeIn");
+    const verifyBtn = document.getElementById("verifyBtn");
+    const closePay = document.getElementById("closePay");
+    const payMsg = document.getElementById("payMsg");
+
     const DATA = {
       blue: {
         file: "Strip Photobooth.jpeg",
         bg: "#6c90c9",
+        mode: "black",
         box: [0.35, 0.27, 0.65, 0.72],
         slots: [
           [0.365, 0.284, 0.270, 0.098],
@@ -127,17 +210,35 @@
       natal: {
         file: "Natal.png",
         bg: "#8f0f19",
-        box: [0.06, 0.06, 0.94, 0.70],
+        mode: "rect",
         slots: [
           [0.092, 0.072, 0.816, 0.175],
           [0.092, 0.292, 0.816, 0.175],
           [0.092, 0.512, 0.816, 0.175]
         ]
+      },
+      matcha: {
+        file: "matcha.png",
+        bg: "#8da179",
+        mode: "rect",
+        slots: [
+          [0.130, 0.060, 0.735, 0.172],
+          [0.125, 0.320, 0.735, 0.172],
+          [0.115, 0.580, 0.735, 0.172]
+        ]
       }
     };
+
     const cache = {};
     let active = "blue";
     let photos = [];
+    let paid = false;
+
+    function triggerFlash() {
+      flash.style.opacity = "0.95";
+      setTimeout(() => { flash.style.opacity = "0"; }, 90);
+    }
+
     function cutHoles(img, cfg) {
       const W = img.naturalWidth, H = img.naturalHeight;
       const c = document.createElement("canvas");
@@ -145,6 +246,12 @@
       c.height = H;
       const g = c.getContext("2d");
       g.drawImage(img, 0, 0, W, H);
+      if (cfg.mode === "rect") {
+        cfg.slots.forEach((s) => {
+          g.clearRect(s[0] * W, s[1] * H, s[2] * W, s[3] * H);
+        });
+        return c;
+      }
       const x0 = Math.floor(W * cfg.box[0]);
       const y0 = Math.floor(H * cfg.box[1]);
       const x1 = Math.ceil(W * cfg.box[2]);
@@ -156,6 +263,7 @@
       g.putImageData(im, x0, y0);
       return c;
     }
+
     function drawCover(img, dx, dy, dw, dh) {
       const sw = img.naturalWidth || img.width;
       const sh = img.naturalHeight || img.height;
@@ -165,16 +273,39 @@
       else { ch = sw / dr; sy = (sh - ch) / 2; }
       ctx.drawImage(img, sx, sy, cw, ch, dx, dy, dw, dh);
     }
+
+    function drawWatermark(w, h) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.28)";
+      ctx.lineWidth = Math.max(1, w * 0.004);
+      ctx.font = "800 " + Math.max(12, Math.round(w * 0.075)) + "px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-0.45);
+      const stepY = Math.max(44, h * 0.14);
+      const stepX = Math.max(120, w * 0.55);
+      for (let y = -h; y <= h; y += stepY) {
+        for (let x = -w; x <= w; x += stepX) {
+          ctx.strokeText("PREVIEW • BELUM BAYAR", x, y);
+          ctx.fillText("PREVIEW • BELUM BAYAR", x, y);
+        }
+      }
+      ctx.restore();
+    }
+
     function paint() {
       const ov = cache[active];
       if (!ov) return;
       const cfg = DATA[active];
-      const W = ov.width, H = ov.height;
+      const scale = paid ? 1 : 0.25;
+      const W = Math.round(ov.width * scale);
+      const H = Math.round(ov.height * scale);
       out.width = W;
       out.height = H;
       ctx.clearRect(0, 0, W, H);
       if (photos.length) {
-        ctx.fillStyle = "#10213d";
+        ctx.fillStyle = cfg.bg;
         ctx.fillRect(0, 0, W, H);
         cfg.slots.forEach((s, i) => {
           ctx.save();
@@ -182,75 +313,115 @@
           drawCover(photos[i % photos.length], s[0] * W, s[1] * H, s[2] * W, s[3] * H);
           ctx.restore();
         });
-        dl.style.display = "inline-block";
       }
-      ctx.drawImage(ov, 0, 0);
-    }
-    dl.onclick = () => {
-      paint();
-      const a = document.createElement("a");
-      a.download = "bilik-foto-" + active + ".png";
-      a.href = out.toDataURL("image/png");
-      a.click();
-    };
-    function show(key) {
-      active = key;
-      const cfg = DATA[key];
-      const n = cfg.slots.length;
-      document.body.style.background = cfg.bg;
-      snap.textContent = "Mulai " + n + " Foto";
-      fileLbl.textContent = "Pilih " + n + " Foto";
-      if (cache[key]) {
-        status.textContent = "Siap (" + cfg.file + ")";
-        paint();
-        return;
+      ctx.drawImage(ov, 0, 0, W, H);
+      if (photos.length && !paid) {
+        drawWatermark(W, H);
       }
-      status.textContent = "Memuat " + cfg.file + "...";
-      const img = new Image();
-      img.onload = () => { cache[key] = cutHoles(img, cfg); if (active === key) show(key); };
-      img.onerror = () => { if (active === key) status.textContent = "File tidak ketemu: " + cfg.file; };
-      img.src = encodeURI(cfg.file);
-    }
-    pickFrame.onchange = () => show(pickFrame.value);
-    pickFilter.onchange = () => { vid.style.filter = pickFilter.value; paint(); };
-    show("blue");
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
-        .then((s) => { vid.srcObject = s; })
-        .catch(() => { cd.style.fontSize = "15px"; cd.textContent = "Izinkan kamera atau pakai Pilih Foto"; });
-    }
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    snap.onclick = async () => {
-      if (!vid.srcObject) return;
-      snap.disabled = true;
-      const list = [];
-      for (let i = 0; i < DATA[active].slots.length; i++) {
-        for (let t = 3; t >= 1; t--) { cd.textContent = t; await wait(800); }
-        cd.textContent = "";
-        const c = document.createElement("canvas");
-        c.width = vid.videoWidth || 640;
-        c.height = vid.videoHeight || 480;
-        const g = c.getContext("2d");
-        g.translate(c.width, 0);
-        g.scale(-1, 1);
-        g.drawImage(vid, 0, 0, c.width, c.height);
-        list.push(c);
-        await wait(300);
-      }
-      photos = list;
-      paint();
-      snap.disabled = false;
-    };
-    fileIn.onchange = async (e) => {
-      const files = Array.from(e.target.files).slice(0, DATA[active].slots.length);
-      if (!files.length) return;
-      photos = await Promise.all(files.map((f) => new Promise((res) => {
-        const im = new Image();
-        im.onload = () => res(im);
-        im.src = URL.createObjectURL(f);
-      })));
-      paint();
-    };
+payBtn.style.display = photos.length && !paid ? "inline-block" : "none";
+dl.style.display = photos.length && paid ? "inline-block" : "none";
+}
+
+payBtn.onclick = () => {
+payMsg.textContent = "";
+qrisModal.style.display = "flex";
+};
+closePay.onclick = () => { qrisModal.style.display = "none"; };
+verifyBtn.onclick = () => {
+if (codeIn.value.trim().toUpperCase() === UNLOCK_CODE) {
+qrisModal.style.display = "none";
+paid = true;
+paint();
+} else {
+payMsg.textContent = "Kode salah. Cek lagi dari WhatsApp.";
+}
+};
+
+dl.onclick = () => {
+if (!paid) return;
+paint();
+const a = document.createElement("a");
+a.download = "bilik-foto-" + active + ".png";
+a.href = out.toDataURL("image/png");
+a.click();
+};
+
+function show(key) {
+active = key;
+const cfg = DATA[key];
+const n = cfg.slots.length;
+document.body.style.background = cfg.bg;
+snap.textContent = "Mulai " + n + " Foto";
+fileLbl.textContent = "Pilih " + n + " Foto";
+if (cache[key]) {
+status.textContent = "Siap (" + cfg.file + ")";
+paint();
+return;
+}
+status.textContent = "Memuat " + cfg.file + "...";
+const img = new Image();
+img.onload = () => {
+cache[key] = cutHoles(img, cfg);
+if (active === key) show(key);
+};
+img.onerror = () => {
+if (active === key) status.textContent = "File tidak ketemu: " + cfg.file;
+};
+img.src = encodeURI(cfg.file);
+}
+
+pickFrame.onchange = () => show(pickFrame.value);
+pickFilter.onchange = () => { vid.style.filter = pickFilter.value; paint(); };
+show("blue");
+
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
+.then((s) => { vid.srcObject = s; })
+.catch(() => {
+cd.style.fontSize = "15px";
+cd.textContent = "Izinkan kamera atau pakai Pilih Foto";
+});
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+snap.onclick = async () => {
+if (!vid.srcObject) return;
+snap.disabled = true;
+const list = [];
+for (let i = 0; i < DATA[active].slots.length; i++) {
+for (let t = 3; t >= 1; t--) {
+cd.textContent = t;
+await wait(800);
+}
+cd.textContent = "";
+triggerFlash();
+const c = document.createElement("canvas");
+c.width = vid.videoWidth || 640;
+c.height = vid.videoHeight || 480;
+const g = c.getContext("2d");
+g.translate(c.width, 0);
+g.scale(-1, 1);
+g.drawImage(vid, 0, 0, c.width, c.height);
+list.push(c);
+await wait(300);
+}
+photos = list;
+paid = false;
+paint();
+snap.disabled = false;
+};
+
+fileIn.onchange = async (e) => {
+const files = Array.from(e.target.files).slice(0, DATA[active].slots.length);
+if (!files.length) return;
+photos = await Promise.all(files.map((f) => new Promise((res) => {
+const im = new Image();
+im.onload = () => res(im);
+im.src = URL.createObjectURL(f);
+})));
+paid = false;
+paint();
+};
   </script>
 </body>
 </html>
