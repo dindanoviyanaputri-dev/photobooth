@@ -9,77 +9,68 @@
     body {
       font-family: system-ui, sans-serif;
       background: #6c90c9;
-      color: #ffffff;
+      color: #fff;
       margin: 0;
-      padding: 20px 14px 40px;
+      padding: 18px 12px 36px;
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
     }
     h1 { margin: 0 0 6px; font-size: 24px; }
-    p.sub { margin: 0 0 16px; font-size: 14px; opacity: 0.92; }
-    .cam-box {
+    #status { margin: 0 0 14px; font-size: 14px; }
+    .cam {
       position: relative;
-      width: min(92vw, 360px);
+      width: min(92vw, 350px);
       aspect-ratio: 4 / 3;
-      border-radius: 16px;
+      border-radius: 14px;
       overflow: hidden;
       background: #10213d;
-      border: 3px solid rgba(255, 255, 255, 0.85);
+      border: 3px solid #fff;
     }
-    video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transform: scaleX(-1);
-      display: block;
-    }
-    #countdown {
+    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    #cd {
       position: absolute;
       inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 64px;
+      font-size: 56px;
       font-weight: 800;
-      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
-      padding: 12px;
+      padding: 10px;
     }
-    .controls {
+    .bar {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
       gap: 8px;
-      margin: 16px 0;
-      max-width: 440px;
+      margin: 14px 0;
+      max-width: 420px;
     }
-    button, select, label.btn {
-      padding: 10px 16px;
+    button, select, label {
+      padding: 10px 14px;
       border-radius: 999px;
       border: none;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      background: #ffffff;
+      background: #fff;
       color: #29497d;
     }
-    #startBtn { background: #1f3c6d; color: #ffffff; }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    #resultCanvas {
-      width: min(88vw, 320px);
+    #snap { background: #1f3c6d; color: #fff; }
+    #out {
+      width: min(88vw, 310px);
       height: auto;
-      border-radius: 12px;
-      margin-top: 8px;
+      border-radius: 10px;
       background: #4e73ad;
     }
-    #downloadBtn {
+    #dl {
       display: none;
-      margin-top: 14px;
-      padding: 11px 22px;
+      margin-top: 12px;
+      padding: 10px 20px;
       border-radius: 999px;
       background: #10213d;
-      color: #ffffff;
+      color: #fff;
       text-decoration: none;
       font-size: 14px;
       font-weight: 600;
@@ -88,231 +79,173 @@
 </head>
 <body>
   <h1>Bilik Foto</h1>
-  <p class="sub" id="subText">Memuat bingkai...</p>
-
-  <div class="cam-box">
-    <video id="video" autoplay playsinline></video>
-    <div id="countdown"></div>
+  <p id="status">Memuat bingkai...</p>
+  <div class="cam">
+    <video id="vid" autoplay playsinline></video>
+    <div id="cd"></div>
   </div>
-
-  <div class="controls">
-    <select id="frameSelect">
+  <div class="bar">
+    <select id="pickFrame">
       <option value="blue">Strip Photobooth (4 Foto)</option>
-      <option value="christmas">Natal (3 Foto)</option>
+      <option value="natal">Natal (3 Foto)</option>
     </select>
-    <select id="filterSelect">
+    <select id="pickFilter">
       <option value="none">Normal</option>
       <option value="brightness(106%) saturate(120%)">Cerah</option>
       <option value="grayscale(100%) contrast(112%)">Hitam Putih</option>
       <option value="sepia(38%) contrast(105%)">Vintage</option>
     </select>
-    <button id="startBtn">Mulai 4 Foto</button>
-    <label class="btn" for="uploadInput" id="uploadLabel">Pilih 4 Foto</label>
-    <input id="uploadInput" type="file" accept="image/*" multiple hidden />
+    <button id="snap">Mulai 4 Foto</button>
+    <label for="fileIn" id="fileLbl">Pilih 4 Foto</label>
+    <input id="fileIn" type="file" accept="image/*" multiple hidden />
   </div>
-
-  <canvas id="resultCanvas"></canvas>
-  <a id="downloadBtn" download="bilik-foto.png">Unduh Hasil PNG</a>
-
+  <canvas id="out"></canvas>
+  <a id="dl" download="bilik-foto.png">Unduh Hasil PNG</a>
   <script>
-    const video = document.getElementById("video");
-    const countdown = document.getElementById("countdown");
-    const frameSelect = document.getElementById("frameSelect");
-    const filterSelect = document.getElementById("filterSelect");
-    const startBtn = document.getElementById("startBtn");
-    const uploadLabel = document.getElementById("uploadLabel");
-    const uploadInput = document.getElementById("uploadInput");
-    const subText = document.getElementById("subText");
-    const resultCanvas = document.getElementById("resultCanvas");
-    const rctx = resultCanvas.getContext("2d");
-    const downloadBtn = document.getElementById("downloadBtn");
-
-    const FRAMES = {
+    const vid = document.getElementById("vid");
+    const cd = document.getElementById("cd");
+    const status = document.getElementById("status");
+    const pickFrame = document.getElementById("pickFrame");
+    const pickFilter = document.getElementById("pickFilter");
+    const snap = document.getElementById("snap");
+    const fileLbl = document.getElementById("fileLbl");
+    const fileIn = document.getElementById("fileIn");
+    const out = document.getElementById("out");
+    const ctx = out.getContext("2d");
+    const dl = document.getElementById("dl");
+    const DATA = {
       blue: {
         file: "Strip Photobooth.jpeg",
         bg: "#6c90c9",
-        maskBox: { x0: 0.35, y0: 0.27, x1: 0.65, y1: 0.72 },
+        box: [0.35, 0.27, 0.65, 0.72],
         slots: [
-          { x: 0.365, y: 0.284, w: 0.270, h: 0.098 },
-          { x: 0.365, y: 0.391, w: 0.270, h: 0.098 },
-          { x: 0.365, y: 0.497, w: 0.270, h: 0.098 },
-          { x: 0.365, y: 0.604, w: 0.270, h: 0.098 }
+          [0.365, 0.284, 0.270, 0.098],
+          [0.365, 0.391, 0.270, 0.098],
+          [0.365, 0.497, 0.270, 0.098],
+          [0.365, 0.604, 0.270, 0.098]
         ]
       },
-      christmas: {
+      natal: {
         file: "Natal.png",
         bg: "#8f0f19",
-        maskBox: { x0: 0.06, y0: 0.06, x1: 0.94, y1: 0.70 },
+        box: [0.06, 0.06, 0.94, 0.70],
         slots: [
-          { x: 0.092, y: 0.072, w: 0.816, h: 0.175 },
-          { x: 0.092, y: 0.292, w: 0.816, h: 0.175 },
-          { x: 0.092, y: 0.512, w: 0.816, h: 0.175 }
+          [0.092, 0.072, 0.816, 0.175],
+          [0.092, 0.292, 0.816, 0.175],
+          [0.092, 0.512, 0.816, 0.175]
         ]
       }
     };
-
-    const overlays = {};
-    let currentKey = "blue";
-    let lastPhotos = [];
-
-    function buildOverlay(img, cfg) {
-      const W = img.naturalWidth;
-      const H = img.naturalHeight;
+    const cache = {};
+    let active = "blue";
+    let photos = [];
+    function cutHoles(img, cfg) {
+      const W = img.naturalWidth, H = img.naturalHeight;
       const c = document.createElement("canvas");
       c.width = W;
       c.height = H;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(img, 0, 0, W, H);
-
-      const x0 = Math.floor(W * cfg.maskBox.x0);
-      const y0 = Math.floor(H * cfg.maskBox.y0);
-      const x1 = Math.ceil(W * cfg.maskBox.x1);
-      const y1 = Math.ceil(H * cfg.maskBox.y1);
-      const imgData = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
-      const d = imgData.data;
-
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i] < 42 && d[i + 1] < 42 && d[i + 2] < 42) {
-          d[i + 3] = 0;
-        }
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0, W, H);
+      const x0 = Math.floor(W * cfg.box[0]);
+      const y0 = Math.floor(H * cfg.box[1]);
+      const x1 = Math.ceil(W * cfg.box[2]);
+      const y1 = Math.ceil(H * cfg.box[3]);
+      const im = g.getImageData(x0, y0, x1 - x0, y1 - y0);
+      for (let i = 0; i < im.data.length; i += 4) {
+        if (im.data[i] < 42 && im.data[i + 1] < 42 && im.data[i + 2] < 42) im.data[i + 3] = 0;
       }
-      ctx.putImageData(imgData, x0, y0);
+      g.putImageData(im, x0, y0);
       return c;
     }
-
-    function renderFrame(key) {
-      currentKey = key;
-      const cfg = FRAMES[key];
-      const count = cfg.slots.length;
+    function drawCover(img, dx, dy, dw, dh) {
+      const sw = img.naturalWidth || img.width;
+      const sh = img.naturalHeight || img.height;
+      const sr = sw / sh, dr = dw / dh;
+      let sx = 0, sy = 0, cw = sw, ch = sh;
+      if (sr > dr) { cw = sh * dr; sx = (sw - cw) / 2; }
+      else { ch = sw / dr; sy = (sh - ch) / 2; }
+      ctx.drawImage(img, sx, sy, cw, ch, dx, dy, dw, dh);
+    }
+    function paint() {
+      const ov = cache[active];
+      if (!ov) return;
+      const cfg = DATA[active];
+      const W = ov.width, H = ov.height;
+      out.width = W;
+      out.height = H;
+      ctx.clearRect(0, 0, W, H);
+      if (photos.length) {
+        ctx.fillStyle = "#10213d";
+        ctx.fillRect(0, 0, W, H);
+        cfg.slots.forEach((s, i) => {
+          ctx.save();
+          ctx.filter = pickFilter.value;
+          drawCover(photos[i % photos.length], s[0] * W, s[1] * H, s[2] * W, s[3] * H);
+          ctx.restore();
+        });
+        dl.href = out.toDataURL("image/png");
+        dl.style.display = "inline-block";
+      }
+      ctx.drawImage(ov, 0, 0);
+    }
+    function show(key) {
+      active = key;
+      const cfg = DATA[key];
+      const n = cfg.slots.length;
       document.body.style.background = cfg.bg;
-      startBtn.textContent = "Mulai " + count + " Foto";
-      uploadLabel.textContent = "Pilih " + count + " Foto";
-
-      const ready = overlays[key];
-      if (ready) {
-        subText.textContent = "Siap! Ambil " + count + " foto atau pilih dari galeri";
-        if (lastPhotos.length) {
-          composePhotos(lastPhotos);
-        } else {
-          resultCanvas.width = ready.width;
-          resultCanvas.height = ready.height;
-          rctx.clearRect(0, 0, ready.width, ready.height);
-          rctx.drawImage(ready, 0, 0);
-        }
+      snap.textContent = "Mulai " + n + " Foto";
+      fileLbl.textContent = "Pilih " + n + " Foto";
+      if (cache[key]) {
+        status.textContent = "Siap (" + cfg.file + ")";
+        paint();
         return;
       }
-
-      subText.textContent = "Memuat " + cfg.file + "...";
+      status.textContent = "Memuat " + cfg.file + "...";
       const img = new Image();
-      img.onload = () => {
-        overlays[key] = buildOverlay(img, cfg);
-        if (currentKey === key) renderFrame(key);
-      };
-      img.onerror = () => {
-        if (currentKey === key) {
-          subText.textContent = "Gagal memuat " + cfg.file;
-        }
-      };
+      img.onload = () => { cache[key] = cutHoles(img, cfg); if (active === key) show(key); };
+      img.onerror = () => { if (active === key) status.textContent = "File tidak ketemu: " + cfg.file; };
       img.src = encodeURI(cfg.file);
     }
-
-    frameSelect.addEventListener("change", () => renderFrame(frameSelect.value));
-    renderFrame("blue");
-
+    pickFrame.onchange = () => show(pickFrame.value);
+    pickFilter.onchange = () => { vid.style.filter = pickFilter.value; paint(); };
+    show("blue");
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
-        .then((stream) => { video.srcObject = stream; })
-        .catch(() => {
-          countdown.style.fontSize = "16px";
-          countdown.textContent = "Izinkan kamera atau pakai tombol Pilih Foto";
-        });
+        .then((s) => { vid.srcObject = s; })
+        .catch(() => { cd.style.fontSize = "15px"; cd.textContent = "Izinkan kamera atau pakai Pilih Foto"; });
     }
-
-    filterSelect.addEventListener("change", () => {
-      video.style.filter = filterSelect.value;
-      if (lastPhotos.length) composePhotos(lastPhotos);
-    });
-
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-    async function runCountdown() {
-      for (let i = 3; i >= 1; i--) {
-        countdown.textContent = i;
-        await sleep(850);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    snap.onclick = async () => {
+      if (!vid.srcObject) return;
+      snap.disabled = true;
+      const list = [];
+      for (let i = 0; i < DATA[active].slots.length; i++) {
+        for (let t = 3; t >= 1; t--) { cd.textContent = t; await wait(800); }
+        cd.textContent = "";
+        const c = document.createElement("canvas");
+        c.width = vid.videoWidth || 640;
+        c.height = vid.videoHeight || 480;
+        const g = c.getContext("2d");
+        g.translate(c.width, 0);
+        g.scale(-1, 1);
+        g.drawImage(vid, 0, 0, c.width, c.height);
+        list.push(c);
+        await wait(300);
       }
-      countdown.textContent = "";
-    }
-
-    function drawCover(ctx, src, sw, sh, dx, dy, dw, dh) {
-      const srcRatio = sw / sh;
-      const dstRatio = dw / dh;
-      let sx = 0, sy = 0, cw = sw, ch = sh;
-      if (srcRatio > dstRatio) {
-        cw = sh * dstRatio;
-        sx = (sw - cw) / 2;
-      } else {
-        ch = sw / dstRatio;
-        sy = (sh - ch) / 2;
-      }
-      ctx.drawImage(src, sx, sy, cw, ch, dx, dy, dw, dh);
-    }
-
-    function composePhotos(photos) {
-      const overlay = overlays[currentKey];
-      if (!overlay) return;
-      lastPhotos = photos;
-      const cfg = FRAMES[currentKey];
-      const W = overlay.width;
-      const H = overlay.height;
-      resultCanvas.width = W;
-      resultCanvas.height = H;
-      rctx.clearRect(0, 0, W, H);
-      rctx.fillStyle = "#10213d";
-      rctx.fillRect(0, 0, W, H);
-
-      cfg.slots.forEach((slot, i) => {
-        const photo = photos[i % photos.length];
-        if (!photo) return;
-        const pw = photo.naturalWidth || photo.width;
-        const ph = photo.naturalHeight || photo.height;
-        rctx.save();
-        rctx.filter = filterSelect.value;
-        drawCover(rctx, photo, pw, ph, slot.x * W, slot.y * H, slot.w * W, slot.h * H);
-        rctx.restore();
-      });
-
-      rctx.drawImage(overlay, 0, 0, W, H);
-      downloadBtn.href = resultCanvas.toDataURL("image/png");
-      downloadBtn.style.display = "inline-block";
-    }
-
-    startBtn.addEventListener("click", async () => {
-      if (!video.srcObject) return;
-      const count = FRAMES[currentKey].slots.length;
-      startBtn.disabled = true;
-      const shots = [];
-      for (let i = 0; i < count; i++) {
-        await runCountdown();
-        const snap = document.createElement("canvas");
-        snap.width = video.videoWidth || 640;
-        snap.height = video.videoHeight || 480;
-        const sctx = snap.getContext("2d");
-        sctx.translate(snap.width, 0);
-        sctx.scale(-1, 1);
-        sctx.drawImage(video, 0, 0, snap.width, snap.height);
-        shots.push(snap);
-        await sleep(350);
-      }
-      composePhotos(shots);
-      startBtn.disabled = false;
-    });
-
-    uploadInput.addEventListener("change", async (e) => {
-      const count = FRAMES[currentKey].slots.length;
-      const files = Array.from(e.target.files).slice(0, count);
+      photos = list;
+      paint();
+      snap.disabled = false;
+    };
+    fileIn.onchange = async (e) => {
+      const files = Array.from(e.target.files).slice(0, DATA[active].slots.length);
       if (!files.length) return;
-      const imgs = await Promise.all(
-        files.map((file) => new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => resolve(img);
-          img.src = URL.createObjectURL(file);
+      photos = await Promise.all(files.map((f) => new Promise((res) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.src = URL.createObjectURL(f);
+      })));
+      paint();
+    };
+  </script>
+</body>
+</html>
