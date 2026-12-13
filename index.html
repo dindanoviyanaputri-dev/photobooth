@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bilik Foto</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #6c90c9;
+      color: #ffffff;
+      margin: 0;
+      padding: 20px 14px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+    p.sub {
+      margin: 0 0 16px;
+      font-size: 14px;
+      opacity: 0.92;
+    }
+    .cam-box {
+      position: relative;
+      width: min(92vw, 360px);
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #10213d;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+    }
+    #countdown {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 68px;
+      font-weight: 800;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      padding: 12px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 16px 0;
+      max-width: 420px;
+    }
+    button, select, label.btn {
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #ffffff;
+      color: #29497d;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    }
+    #startBtn {
+      background: #1f3c6d;
+      color: #ffffff;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    #resultCanvas {
+      width: min(88vw, 320px);
+      height: auto;
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+      margin-top: 8px;
+      background: #4e73ad;
+    }
+    #downloadBtn {
+      display: none;
+      margin-top: 14px;
+      padding: 11px 22px;
+      border-radius: 999px;
+      background: #10213d;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <h1>Bilik Foto</h1>
+  <p class="sub">Ambil 4 foto dari kamera atau pilih 4 foto dari galeri</p>
+
+  <div class="cam-box">
+    <video id="video" autoplay playsinline></video>
+    <div id="countdown"></div>
+  </div>
+
+  <div class="controls">
+    <select id="filterSelect">
+      <option value="none">Normal</option>
+      <option value="brightness(106%) saturate(120%)">Cerah</option>
+      <option value="grayscale(100%) contrast(112%)">Hitam Putih</option>
+      <option value="sepia(38%) contrast(105%)">Vintage</option>
+    </select>
+    <button id="startBtn">Mulai 4 Foto</button>
+    <label class="btn" for="uploadInput">Pilih 4 Foto</label>
+    <input id="uploadInput" type="file" accept="image/*" multiple hidden />
+  </div>
+
+  <canvas id="resultCanvas"></canvas>
+  <a id="downloadBtn" download="bilik-foto.png">Unduh Hasil PNG</a>
+
+  <script>
+    const video = document.getElementById("video");
+    const countdown = document.getElementById("countdown");
+    const filterSelect = document.getElementById("filterSelect");
+    const startBtn = document.getElementById("startBtn");
+    const uploadInput = document.getElementById("uploadInput");
+    const resultCanvas = document.getElementById("resultCanvas");
+    const rctx = resultCanvas.getContext("2d");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    const SLOTS = [
+      { x: 0.365, y: 0.284, w: 0.270, h: 0.098 },
+      { x: 0.365, y: 0.391, w: 0.270, h: 0.098 },
+      { x: 0.365, y: 0.497, w: 0.270, h: 0.098 },
+      { x: 0.365, y: 0.604, w: 0.270, h: 0.098 }
+    ];
+
+    const frameImg = new Image();
+    frameImg.src = "Strip Photobooth.jpeg";
+    let overlayCanvas = null;
+
+    frameImg.onload = () => {
+      const W = frameImg.naturalWidth;
+      const H = frameImg.naturalHeight;
+      resultCanvas.width = W;
+      resultCanvas.height = H;
+
+      overlayCanvas = document.createElement("canvas");
+      overlayCanvas.width = W;
+      overlayCanvas.height = H;
+      const octx = overlayCanvas.getContext("2d");
+      octx.drawImage(frameImg, 0, 0, W, H);
+
+      const x0 = Math.floor(W * 0.35);
+      const y0 = Math.floor(H * 0.27);
+      const x1 = Math.ceil(W * 0.65);
+      const y1 = Math.ceil(H * 0.72);
+      const imgData = octx.getImageData(x0, y0, x1 - x0, y1 - y0);
+      const d = imgData.data;
+
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] < 38 && d[i + 1] < 38 && d[i + 2] < 38) {
+          d[i + 3] = 0;
+        }
+      }
+      octx.putImageData(imgData, x0, y0);
+      rctx.drawImage(overlayCanvas, 0, 0);
+    };
+
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "user" }, audio: false })
+      .then((stream) => { video.srcObject = stream; })
+      .catch(() => {
+        countdown.style.fontSize = "16px";
+        countdown.textContent = "Izinkan kamera atau pakai Pilih 4 Foto";
+      });
+
+    filterSelect.addEventListener("change", () => {
+      video.style.filter = filterSelect.value;
+    });
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function runCountdown() {
+      for (let i = 3; i >= 1; i--) {
+        countdown.textContent = i;
+        await sleep(850);
+      }
+      countdown.textContent = "";
+    }
+
+    function drawCover(ctx, src, sw, sh, dx, dy, dw, dh) {
+      const srcRatio = sw / sh;
+      const dstRatio = dw / dh;
+      let sx = 0, sy = 0, cw = sw, ch = sh;
+      if (srcRatio > dstRatio) {
+        cw = sh * dstRatio;
+        sx = (sw - cw) / 2;
+      } else {
+        ch = sw / dstRatio;
+        sy = (sh - ch) / 2;
+      }
+      ctx.drawImage(src, sx, sy, cw, ch, dx, dy, dw, dh);
+    }
+
+    function composePhotos(photos) {
+      if (!overlayCanvas) return;
+      const W = resultCanvas.width;
+      const H = resultCanvas.height;
+      rctx.clearRect(0, 0, W, H);
+      rctx.fillStyle = "#10213d";
+      rctx.fillRect(0, 0, W, H);
+
+      SLOTS.forEach((slot, i) => {
+        const photo = photos[i % photos.length];
+        if (!photo) return;
+        const pw = photo.naturalWidth || photo.width;
+        const ph = photo.naturalHeight || photo.height;
+        rctx.save();
+        rctx.filter = filterSelect.value;
+        drawCover(rctx, photo, pw, ph, slot.x * W, slot.y * H, slot.w * W, slot.h * H);
+        rctx.restore();
+      });
+
+      rctx.drawImage(overlayCanvas, 0, 0, W, H);
+      downloadBtn.href = resultCanvas.toDataURL("image/png");
+      downloadBtn.style.display = "inline-block";
+    }
+
+    startBtn.addEventListener("click", async () => {
+      if (!video.srcObject) return;
+      startBtn.disabled = true;
+      const shots = [];
+      for (let i = 0; i < 4; i++) {
+        await runCountdown();
+        const snap = document.createElement("canvas");
+        snap.width = video.videoWidth || 640;
+        snap.height = video.videoHeight || 480;
+        const sctx = snap.getContext("2d");
+        sctx.translate(snap.width, 0);
+        sctx.scale(-1, 1);
+        sctx.drawImage(video, 0, 0, snap.width, snap.height);
+        shots.push(snap);
+        await sleep(350);
+      }
+      composePhotos(shots);
+      startBtn.disabled = false;
+    });
+
+    uploadInput.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files).slice(0, 4);
+      if (!files.length) return;
+      const imgs = await Promise.all(
+        files.map((file) => new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.src = URL.createObjectURL(file);
+        }))
+      );
+      composePhotos(imgs);
+    });
+  </script>
+</body>
+</html>
