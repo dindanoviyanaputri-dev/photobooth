@@ -71,7 +71,6 @@
       border-radius: 999px;
       background: #10213d;
       color: #fff;
-      text-decoration: none;
       font-size: 14px;
       font-weight: 600;
     }
@@ -100,7 +99,7 @@
     <input id="fileIn" type="file" accept="image/*" multiple hidden />
   </div>
   <canvas id="out"></canvas>
-  <a id="dl" download="bilik-foto.png">Unduh Hasil PNG</a>
+  <button id="dl" type="button">Unduh Hasil PNG (v2)</button>
   <script>
     const vid = document.getElementById("vid");
     const cd = document.getElementById("cd");
@@ -183,11 +182,17 @@
           drawCover(photos[i % photos.length], s[0] * W, s[1] * H, s[2] * W, s[3] * H);
           ctx.restore();
         });
-        dl.href = out.toDataURL("image/png");
         dl.style.display = "inline-block";
       }
       ctx.drawImage(ov, 0, 0);
     }
+    dl.onclick = () => {
+      paint();
+      const a = document.createElement("a");
+      a.download = "bilik-foto-" + active + ".png";
+      a.href = out.toDataURL("image/png");
+      a.click();
+    };
     function show(key) {
       active = key;
       const cfg = DATA[key];
