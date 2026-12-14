@@ -142,6 +142,7 @@
       <option value="blue">Strip Photobooth (4 Foto)</option>
       <option value="natal">Natal (3 Foto)</option>
       <option value="matcha">Matcha (3 Foto)</option>
+      <option value="spesial">Spesial Day (3 Foto)</option>
     </select>
     <select id="pickFilter">
       <option value="none">Normal</option>
@@ -248,9 +249,19 @@
           [0.120, 0.318, 0.745, 0.174], 
           [0.112, 0.578, 0.745, 0.174] 
         ] 
-      } 
+      },
+            spesial: {
+        file: "Spesial Day.png",
+        bg: "#7a5c43",
+        mode: "black",
+        box: [0.54, 0.25, 0.90, 0.72],
+        slots: [
+          [0.555, 0.268, 0.330, 0.145],
+          [0.555, 0.420, 0.330, 0.145],
+          [0.555, 0.570, 0.330, 0.145]
+        ]
+      }
     };
-    
     const cache = {};
     let active = "blue";
     let photos = [];
